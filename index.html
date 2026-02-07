@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NF Control – Prévia Interativa</title>
+  <style>
+    body { margin:0; font-family: Arial, Helvetica, sans-serif; background:#f4f6f8; }
+    .sidebar { width:220px; background:#1f2937; color:#fff; height:100vh; position:fixed; padding:20px; }
+    .sidebar h2 { font-size:18px; margin-bottom:20px; }
+    .sidebar button { width:100%; margin-bottom:10px; padding:10px; border:none; border-radius:6px; background:#374151; color:#fff; cursor:pointer; transition:.2s; }
+    .sidebar button:hover { background:#4b5563; transform:scale(1.02); }
+    .content { margin-left:240px; padding:20px; }
+    .cards { display:flex; gap:15px; margin-bottom:20px; }
+    .card { background:#fff; padding:15px; border-radius:8px; flex:1; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+    table { width:100%; border-collapse:collapse; background:#fff; border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+    th, td { padding:10px; border-bottom:1px solid #e5e7eb; text-align:left; }
+    th { background:#f9fafb; }
+    .status-pendente { color:#b45309; font-weight:bold; }
+    .status-ok { color:#047857; font-weight:bold; }
+    .hidden { display:none; }
+    input, select { padding:8px; margin-bottom:10px; width:100%; }
+    button.primary { padding:10px; background:#2563eb; color:#fff; border:none; border-radius:6px; cursor:pointer; }
+    button.primary:hover { background:#1e40af; }
+    .btn-excluir { background:#dc2626; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; }
+    .btn-excluir:hover { background:#b91c1c; }
+  </style>
+</head>
+<body>
+
+  <div class="sidebar">
+    <h2>NF Control</h2>
+    <button onclick="show('dashboard')">📊 Dashboard</button>
+    <button onclick="show('lista')">📋 Notas Fiscais</button>
+    <button onclick="show('cadastro')">➕ Cadastrar NF</button>
+  </div>
+
+  <div class="content">
+
+    <div id="dashboard">
+      <h1>Dashboard</h1>
+      <div class="cards">
+        <div class="card">📄 Total NFs<br><strong id="total">0</strong></div>
+        <div class="card">⚠️ Pendentes<br><strong id="pendentes">0</strong></div>
+        <div class="card">✅ Resolvidas<br><strong id="resolvidas">0</strong></div>
+      </div>
+    </div>
+
+    <div id="lista" class="hidden">
+      <h1>Notas Fiscais</h1>
+      <table>
+        <thead>
+          <tr>
+            <th>NF</th>
+            <th>Fornecedor</th>
+            <th>Pendência</th>
+            <th>Status</th>
+            <th>Excluir</th>
+          </tr>
+        </thead>
+        <tbody id="tabela"></tbody>
+      </table>
+    </div>
+
+    <div id="cadastro" class="hidden">
+      <h1>Cadastrar NF</h1>
+      <input id="nf" placeholder="Número da NF" />
+      <input id="fornecedor" placeholder="Fornecedor" />
+      <select id="pendencia">
+        <option value="">Selecione a pendência</option>
+        <option>Falta de pedido</option>
+        <option>Divergência de valor</option>
+        <option>Aguardando conferência</option>
+        <option>Retido em contingência</option>
+        <option>Material lançado</option>
+        <option>Aguardando financeiro</option>
+        <option>Aguardando compras</option>
+      </select>
+      <button class="primary" onclick="salvarNF()">Salvar NF</button>
+    </div>
+
+  </div>
+
+  <script>
+    let nfs = JSON.parse(localStorage.getItem('nfs')) || [];
+
+    function show(id) {
+      document.getElementById('dashboard').classList.add('hidden');
+      document.getElementById('lista').classList.add('hidden');
+      document.getElementById('cadastro').classList.add('hidden');
+      document.getElementById(id).classList.remove('hidden');
+      atualizar();
+    }
+
+    function salvarNF() {
+      const nf = document.getElementById('nf').value;
+      const fornecedor = document.getElementById('fornecedor').value;
+      const pendencia = document.getElementById('pendencia').value;
+
+      if (!nf || !fornecedor || !pendencia) {
+        alert('Preencha todos os campos');
+        return;
+      }
+
+      nfs.push({ nf, fornecedor, pendencia, status: 'No setor' });
+      localStorage.setItem('nfs', JSON.stringify(nfs));
+      document.getElementById('nf').value = '';
+      document.getElementById('fornecedor').value = '';
+      document.getElementById('pendencia').value = '';
+      show('lista');
+    }
+
+    function atualizar() {
+      const tabela = document.getElementById('tabela');
+      tabela.innerHTML = '';
+      let pend = 0;
+      let res = 0;
+
+      nfs.forEach((item, index) => {
+        const resolvidaPorPendencia = item.pendencia === 'Material lançado';
+
+        if (item.status === 'No setor' && !resolvidaPorPendencia) pend++;
+        if (item.status === 'Saiu do setor' || resolvidaPorPendencia) res++;
+
+        tabela.innerHTML += `
+          <tr>
+            <td>${item.nf}</td>
+            <td>${item.fornecedor}</td>
+            <td>
+              <select onchange="alterarPendencia(${index}, this.value)">
+                <option ${item.pendencia === 'Falta de pedido' ? 'selected' : ''}>Falta de pedido</option>
+                <option ${item.pendencia === 'Divergência de valor' ? 'selected' : ''}>Divergência de valor</option>
+                <option ${item.pendencia === 'Aguardando conferência' ? 'selected' : ''}>Aguardando conferência</option>
+                <option ${item.pendencia === 'Retido em contingência' ? 'selected' : ''}>Retido em contingência</option>
+                <option ${item.pendencia === 'Material lançado' ? 'selected' : ''}>Material lançado</option>
+                <option ${item.pendencia === 'Aguardando financeiro' ? 'selected' : ''}>Aguardando financeiro</option>
+                <option ${item.pendencia === 'Aguardando compras' ? 'selected' : ''}>Aguardando compras</option>
+              </select>
+            </td>
+            <td>
+              <select onchange="alterarStatus(${index}, this.value)">
+                <option ${item.status === 'No setor' ? 'selected' : ''}>No setor</option>
+                <option ${item.status === 'Saiu do setor' ? 'selected' : ''}>Saiu do setor</option>
+              </select>
+            </td>
+            <td>
+              <button class="btn-excluir" onclick="excluirNF(${index})">🗑️</button>
+            </td>
+          </tr>`;
+      });
+
+      document.getElementById('total').innerText = nfs.length;
+      document.getElementById('pendentes').innerText = pend;
+      document.getElementById('resolvidas').innerText = res;
+    }
+
+    function alterarStatus(index, novoStatus) {
+      nfs[index].status = novoStatus;
+      localStorage.setItem('nfs', JSON.stringify(nfs));
+      atualizar();
+    }
+
+    function alterarPendencia(index, novaPendencia) {
+      nfs[index].pendencia = novaPendencia;
+      if (novaPendencia === 'Material lançado') {
+        nfs[index].status = 'Saiu do setor';
+      }
+      localStorage.setItem('nfs', JSON.stringify(nfs));
+      atualizar();
+    }
+
+    function excluirNF(index) {
+      if (confirm('Tem certeza que deseja excluir esta NF?')) {
+        nfs.splice(index, 1);
+        localStorage.setItem('nfs', JSON.stringify(nfs));
+        atualizar();
+      }
+    }
+
+    atualizar();
+  </script>
+
+</body>
+</html>
